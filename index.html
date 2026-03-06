@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harvard International Students – World Map</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg: #0e0e14;
+  --surface: #14141e;
+  --border: #2a2a3a;
+  --crimson: #B10F2E;
+  --crimson2: #d4203f;
+  --deep: #570000;
+  --lavender: #D8D4F2;
+  --teal: #0B4F6C;
+  --warm: #A29587;
+  --text: #f5f5fa;
+  --muted: #A29587;
+  --light-fill: #1a1a28;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+header {
+  padding: 18px 32px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lavender);
+  margin-bottom: 2px;
+}
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1;
+}
+
+h1 em {
+  font-style: italic;
+  color: var(--lavender);
+}
+
+.stats-row {
+  display: flex;
+  gap: 28px;
+  margin-left: auto;
+  align-items: center;
+}
+
+.stat {
+  text-align: center;
+}
+
+.stat-val {
+  font-family: 'Playfair Display', serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--lavender);
+  line-height: 1;
+}
+
+.stat-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* YEAR CONTROL */
+.controls {
+  padding: 12px 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+.year-display {
+  font-family: 'Playfair Display', serif;
+  font-size: 32px;
+  font-weight: 900;
+  color: var(--crimson2);
+  width: 70px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.slider-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.year-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+  padding: 0 2px;
+}
+
+input[type=range] {
+  width: 100%;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(to right, var(--crimson) 0%, var(--crimson) var(--pct, 0%), var(--border) var(--pct, 0%), var(--border) 100%);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--lavender);
+  border: 3px solid var(--bg);
+  box-shadow: 0 0 8px rgba(216,212,242,0.4);
+  cursor: pointer;
+}
+
+.play-btn {
+  background: var(--crimson);
+  border: none;
+  color: #fff;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.play-btn:hover { background: var(--crimson2); transform: scale(1.08); }
+
+/* MAP */
+.map-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+#map-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.country-path {
+  stroke: #2a2420;
+  stroke-width: 0.4;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.country-path:hover { stroke: var(--gold); stroke-width: 1.2; opacity: 0.85; }
+
+/* LEGEND */
+.legend-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.legend-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.legend-gradient {
+  width: 160px; height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.legend-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  width: 160px;
+  flex-shrink: 0;
+}
+
+/* TOOLTIP */
+.tooltip {
+  position: fixed;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--lavender);
+  padding: 10px 14px;
+  border-radius: 3px;
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 1000;
+  max-width: 200px;
+}
+
+.tt-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lavender);
+  margin-bottom: 6px;
+}
+
+.tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.tt-row span:last-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* SPARKLINE */
+.tt-spark {
+  margin-top: 8px;
+  height: 28px;
+}
+
+/* SIDEBAR: top countries */
+.sidebar {
+  position: absolute;
+  top: 12px;
+  right: 24px;
+  background: rgba(14,12,10,0.88);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  backdrop-filter: blur(4px);
+  min-width: 160px;
+}
+
+.sidebar-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.rank-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 11px;
+}
+
+.rank-num {
+  color: var(--muted);
+  font-size: 10px;
+  width: 14px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.rank-name { flex: 1; color: var(--text); }
+
+.rank-bar-wrap {
+  width: 50px;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.rank-bar {
+  height: 100%;
+  background: var(--teal);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+.rank-val {
+  color: var(--lavender);
+  font-size: 10px;
+  font-weight: 600;
+  width: 30px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.change-badge {
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.change-up { background: rgba(91,140,90,0.25); color: #7bc47a; }
+.change-down { background: rgba(165,28,48,0.25); color: #e08090; }
+.change-same { background: rgba(120,110,90,0.2); color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="eyebrow">VIS2478 · GSD</div>
+    <h1>Where in the World are<br><em>Harvard's</em> International Students?</h1>
+  </div>
+  <div class="stats-row">
+    <div class="stat">
+      <div class="stat-val" id="total-students">–</div>
+      <div class="stat-label">Total Students</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="total-countries">–</div>
+      <div class="stat-label">Countries</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="pct-change">–</div>
+      <div class="stat-label">vs. 2017</div>
+    </div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="year-display" id="year-label">2017</div>
+  <div class="slider-wrap">
+    <input type="range" id="year-slider" min="0" max="7" step="1" value="0">
+    <div class="year-ticks">
+      <span>2017</span><span>2018</span><span>2019</span><span>2020</span>
+      <span>2021</span><span>2022</span><span>2023</span><span>2024</span>
+    </div>
+  </div>
+  <button class="play-btn" id="play-btn" title="Play animation">▶</button>
+
+  <div class="legend-wrap">
+    <div class="legend-title">Students</div>
+    <div>
+      <div class="legend-gradient" style="background: linear-gradient(to right, rgba(80,5,10,0.08), rgba(120,10,18,0.35), rgba(180,15,30,0.6), rgba(220,20,40,0.82), rgba(255,15,40,1))"></div>
+      <div class="legend-labels">
+        <span>0</span><span>50</span><span>200</span><span>500</span><span>1000+</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="map-container">
+  <svg id="map-svg"></svg>
+
+  <div class="sidebar">
+    <div class="sidebar-title">Top 10 Countries</div>
+    <div id="rank-list"></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const YEARS = [2017,2018,2019,2020,2021,2022,2023,2024];
+
+const DATA = {"Afghanistan": {"2017": 1, "2018": 1, "2020": 2, "2021": 2, "2022": 7, "2023": 8, "2024": 11}, "Albania": {"2017": 6, "2018": 6, "2019": 1, "2020": 8, "2021": 12, "2022": 4, "2023": 5, "2024": 3}, "Algeria": {"2017": 1, "2018": 1, "2020": 3, "2021": 3, "2022": 3, "2023": 4, "2024": 2}, "AntiguaandBarbuda": {"2017": 1, "2023": 1, "2024": 1}, "Argentina": {"2017": 42, "2018": 56, "2019": 57, "2020": 43, "2021": 56, "2022": 40, "2023": 40, "2024": 46}, "Armenia": {"2017": 4, "2018": 2, "2019": 2, "2020": 3, "2021": 3, "2022": 3, "2023": 6, "2024": 13}, "Australia": {"2017": 127, "2018": 122, "2019": 115, "2020": 123, "2021": 154, "2022": 162, "2023": 158, "2024": 155}, "Austria": {"2017": 25, "2018": 28, "2019": 21, "2020": 17, "2021": 23, "2022": 24, "2023": 30, "2024": 29}, "Azerbaijan": {"2017": 1, "2018": 2, "2019": 4, "2020": 7, "2021": 7, "2022": 9, "2023": 14, "2024": 18}, "Bahamas,The": {"2017": 1, "2020": 1, "2021": 1, "2022": 1, "2024": 1}, "Bahrain": {"2017": 4, "2018": 7, "2019": 2, "2020": 1, "2022": 3, "2023": 6, "2024": 5}, "Bangladesh": {"2017": 13, "2018": 15, "2019": 16, "2020": 17, "2021": 20, "2022": 28, "2023": 27, "2024": 24}, "Barbados": {"2017": 2, "2018": 3, "2019": 2, "2020": 5, "2021": 4, "2022": 2, "2023": 3, "2024": 3}, "Belgium": {"2017": 14, "2018": 17, "2019": 18, "2020": 18, "2021": 24, "2022": 26, "2023": 23, "2024": 29}, "Bolivia": {"2017": 2, "2018": 3, "2019": 4, "2020": 4, "2021": 4, "2022": 6, "2023": 3, "2024": 4}, "BosniaandHerzegovina": {"2017": 3, "2020": 4, "2021": 2, "2022": 1, "2023": 1, "2024": 1}, "Botswana": {"2017": 1, "2018": 2, "2019": 2, "2020": 3, "2021": 3, "2022": 1, "2023": 1, "2024": 2}, "Brazil": {"2017": 107, "2018": 120, "2019": 117, "2020": 130, "2021": 173, "2022": 161, "2023": 147, "2024": 160}, "Bulgaria": {"2017": 21, "2018": 19, "2019": 19, "2020": 15, "2021": 11, "2022": 14, "2023": 16, "2024": 19}, "Burma": {"2017": 4, "2018": 5, "2019": 2, "2020": 6, "2021": 4, "2022": 6, "2023": 5, "2024": 5}, "Cambodia": {"2017": 2, "2018": 1, "2019": 1, "2020": 1, "2021": 3, "2022": 1, "2023": 1, "2024": 3}, "Cameroon": {"2017": 4, "2018": 4, "2019": 2, "2020": 2, "2021": 4, "2022": 7, "2023": 7, "2024": 8}, "Canada": {"2017": 593, "2018": 610, "2019": 629, "2020": 648, "2021": 702, "2022": 758, "2023": 749, "2024": 751}, "Chile": {"2017": 39, "2018": 37, "2019": 35, "2020": 41, "2021": 53, "2022": 52, "2023": 50, "2024": 46}, "China": {"2017": 951, "2018": 1013, "2019": 1099, "2020": 1179, "2021": 1147, "2022": 1288, "2023": 1365, "2024": 1390}, "Colombia": {"2017": 77, "2018": 73, "2019": 71, "2020": 69, "2021": 84, "2022": 86, "2023": 72, "2024": 78}, "CostaRica": {"2017": 9, "2018": 4, "2019": 8, "2020": 13, "2021": 11, "2022": 8, "2023": 8, "2024": 6}, "Croatia": {"2017": 7, "2018": 8, "2019": 10, "2020": 8, "2021": 9, "2022": 10, "2023": 11, "2024": 7}, "Cuba": {"2017": 2, "2018": 1, "2020": 1, "2021": 1, "2022": 1, "2023": 1}, "Cyprus": {"2017": 8, "2018": 6, "2019": 4, "2020": 3, "2021": 5, "2022": 4, "2023": 6, "2024": 5}, "Czechia": {"2017": 4, "2018": 5, "2019": 4, "2020": 4, "2021": 4, "2022": 4, "2023": 5, "2024": 6}, "Denmark": {"2017": 10, "2018": 9, "2019": 9, "2020": 10, "2021": 14, "2022": 14, "2023": 16, "2024": 24}, "DominicanRepublic": {"2017": 3, "2018": 5, "2019": 6, "2020": 6, "2021": 11, "2022": 10, "2023": 6, "2024": 6}, "Ecuador": {"2017": 16, "2018": 12, "2019": 11, "2020": 11, "2021": 11, "2022": 13, "2023": 16, "2024": 12}, "Egypt": {"2017": 29, "2018": 37, "2019": 32, "2020": 45, "2021": 58, "2022": 62, "2023": 57, "2024": 53}, "ElSalvador": {"2017": 4, "2018": 4, "2019": 2, "2020": 6, "2021": 13, "2022": 11, "2023": 6, "2024": 4}, "Estonia": {"2017": 4, "2018": 2, "2019": 4, "2020": 3, "2021": 4, "2022": 4, "2023": 3, "2024": 3}, "Ethiopia": {"2017": 12, "2018": 12, "2019": 15, "2020": 15, "2021": 22, "2022": 20, "2023": 19, "2024": 27}, "Finland": {"2017": 7, "2018": 10, "2019": 5, "2020": 4, "2021": 6, "2022": 10, "2023": 9, "2024": 8}, "France": {"2017": 82, "2018": 92, "2019": 87, "2020": 84, "2021": 98, "2022": 99, "2023": 90, "2024": 91}, "Georgia": {"2017": 3, "2018": 4, "2019": 5, "2020": 4, "2021": 1, "2022": 5, "2023": 10, "2024": 10}, "Germany": {"2017": 151, "2018": 141, "2019": 149, "2020": 139, "2021": 178, "2022": 151, "2023": 165, "2024": 155}, "Ghana": {"2017": 11, "2018": 20, "2019": 20, "2020": 19, "2021": 29, "2022": 35, "2023": 39, "2024": 41}, "Greece": {"2017": 43, "2018": 42, "2019": 40, "2020": 32, "2021": 37, "2022": 37, "2023": 35, "2024": 40}, "Guatemala": {"2017": 9, "2018": 6, "2019": 4, "2020": 9, "2021": 10, "2022": 7, "2023": 9, "2024": 9}, "Haiti": {"2017": 2, "2018": 3, "2019": 4, "2020": 2, "2021": 5, "2022": 6, "2023": 4, "2024": 2}, "Honduras": {"2017": 5, "2018": 6, "2019": 6, "2020": 6, "2021": 9, "2022": 3, "2023": 4, "2024": 4}, "HongKong": {"2017": 44, "2018": 44, "2019": 39, "2020": 41, "2021": 50, "2022": 54, "2023": 57, "2024": 68}, "Hungary": {"2017": 9, "2018": 11, "2019": 8, "2020": 6, "2021": 8, "2022": 9, "2023": 10, "2024": 9}, "Iceland": {"2017": 5, "2018": 5, "2019": 6, "2020": 5, "2021": 11, "2022": 11, "2023": 11, "2024": 11}, "India": {"2017": 319, "2018": 313, "2019": 349, "2020": 375, "2021": 477, "2022": 579, "2023": 603, "2024": 578}, "Indonesia": {"2017": 35, "2018": 31, "2019": 36, "2020": 30, "2021": 45, "2022": 73, "2023": 93, "2024": 99}, "Iran": {"2017": 27, "2018": 27, "2019": 26, "2020": 30, "2021": 22, "2022": 22, "2023": 19, "2024": 27}, "Iraq": {"2017": 1, "2018": 1, "2019": 2, "2020": 3, "2021": 6, "2022": 6, "2023": 7, "2024": 3}, "Ireland": {"2017": 28, "2018": 18, "2019": 14, "2020": 18, "2021": 22, "2022": 26, "2023": 26, "2024": 32}, "Israel": {"2017": 67, "2018": 62, "2019": 65, "2020": 61, "2021": 74, "2022": 72, "2023": 79, "2024": 93}, "Italy": {"2017": 77, "2018": 82, "2019": 85, "2020": 80, "2021": 88, "2022": 92, "2023": 88, "2024": 87}, "Jamaica": {"2017": 3, "2018": 3, "2019": 2, "2020": 3, "2021": 10, "2022": 8, "2023": 12, "2024": 11}, "Japan": {"2017": 99, "2018": 97, "2019": 103, "2020": 104, "2021": 115, "2022": 115, "2023": 120, "2024": 125}, "Jordan": {"2017": 14, "2018": 13, "2019": 11, "2020": 14, "2021": 14, "2022": 12, "2023": 15, "2024": 21}, "Kazakhstan": {"2017": 12, "2018": 11, "2019": 13, "2020": 16, "2021": 20, "2022": 18, "2023": 12, "2024": 17}, "Kenya": {"2017": 31, "2018": 28, "2019": 34, "2020": 35, "2021": 34, "2022": 38, "2023": 42, "2024": 49}, "Korea,South": {"2017": 332, "2018": 319, "2019": 289, "2020": 253, "2021": 254, "2022": 235, "2023": 237, "2024": 264}, "Kuwait": {"2017": 6, "2018": 8, "2019": 11, "2020": 12, "2021": 14, "2022": 15, "2023": 14, "2024": 13}, "Latvia": {"2017": 2, "2018": 3, "2019": 3, "2020": 3, "2021": 5, "2022": 5, "2023": 3, "2024": 5}, "Lebanon": {"2017": 25, "2018": 28, "2019": 28, "2020": 29, "2021": 33, "2022": 30, "2023": 26, "2024": 29}, "Lithuania": {"2017": 7, "2018": 8, "2019": 7, "2020": 9, "2021": 13, "2022": 8, "2023": 10, "2024": 12}, "Malaysia": {"2017": 19, "2018": 19, "2019": 26, "2020": 25, "2021": 32, "2022": 50, "2023": 51, "2024": 49}, "Mexico": {"2017": 129, "2018": 133, "2019": 131, "2020": 130, "2021": 151, "2022": 157, "2023": 142, "2024": 134}, "Moldova": {"2017": 7, "2018": 8, "2019": 6, "2020": 9, "2021": 3, "2022": 5, "2023": 4, "2024": 4}, "Mongolia": {"2017": 7, "2018": 4, "2019": 5, "2020": 4, "2021": 7, "2022": 10, "2023": 7, "2024": 7}, "Morocco": {"2017": 4, "2018": 6, "2019": 8, "2020": 14, "2021": 13, "2022": 14, "2023": 14, "2024": 14}, "Nepal": {"2017": 18, "2018": 17, "2019": 16, "2020": 17, "2021": 20, "2022": 24, "2023": 27, "2024": 22}, "Netherlands": {"2017": 27, "2018": 33, "2019": 32, "2020": 26, "2021": 39, "2022": 37, "2023": 36, "2024": 32}, "NewZealand": {"2017": 47, "2018": 45, "2019": 51, "2020": 44, "2021": 57, "2022": 56, "2023": 45, "2024": 45}, "Nicaragua": {"2017": 3, "2018": 5, "2019": 4, "2020": 2, "2023": 2, "2024": 1}, "Nigeria": {"2017": 42, "2018": 44, "2019": 45, "2020": 60, "2021": 65, "2022": 70, "2023": 87, "2024": 71}, "Norway": {"2017": 15, "2018": 16, "2019": 12, "2020": 10, "2021": 14, "2022": 16, "2023": 18, "2024": 24}, "Pakistan": {"2017": 50, "2018": 53, "2019": 48, "2020": 54, "2021": 64, "2022": 88, "2023": 81, "2024": 99}, "Palestine": {"2017": 5, "2018": 6, "2019": 8, "2020": 6, "2021": 4, "2022": 4, "2023": 4, "2024": 4}, "Panama": {"2017": 4, "2018": 5, "2019": 1, "2020": 1, "2021": 2, "2023": 2, "2024": 4}, "Paraguay": {"2017": 5, "2018": 5, "2019": 3, "2020": 3, "2021": 3, "2022": 4, "2023": 4, "2024": 4}, "Peru": {"2017": 40, "2018": 39, "2019": 39, "2020": 40, "2021": 49, "2022": 62, "2023": 61, "2024": 50}, "Philippines": {"2017": 19, "2018": 21, "2019": 20, "2020": 34, "2021": 44, "2022": 52, "2023": 51, "2024": 61}, "Poland": {"2017": 26, "2018": 28, "2019": 26, "2020": 19, "2021": 34, "2022": 32, "2023": 32, "2024": 38}, "Portugal": {"2017": 15, "2018": 11, "2019": 10, "2020": 8, "2021": 7, "2022": 4, "2023": 10, "2024": 11}, "Romania": {"2017": 39, "2018": 33, "2019": 32, "2020": 30, "2021": 31, "2022": 29, "2023": 30, "2024": 30}, "Russia": {"2017": 33, "2018": 34, "2019": 31, "2020": 39, "2021": 57, "2022": 55, "2023": 53, "2024": 49}, "Rwanda": {"2017": 12, "2018": 10, "2019": 9, "2020": 6, "2021": 10, "2022": 10, "2023": 9, "2024": 15}, "SaudiArabia": {"2017": 31, "2018": 39, "2019": 48, "2020": 45, "2021": 63, "2022": 63, "2023": 66, "2024": 62}, "Serbia": {"2017": 11, "2018": 6, "2019": 7, "2020": 7, "2021": 13, "2022": 8, "2023": 6, "2024": 4}, "Singapore": {"2017": 89, "2018": 93, "2019": 101, "2020": 105, "2021": 108, "2022": 139, "2023": 131, "2024": 139}, "SouthAfrica": {"2017": 40, "2018": 38, "2019": 31, "2020": 34, "2021": 40, "2022": 45, "2023": 38, "2024": 32}, "Spain": {"2017": 51, "2018": 54, "2019": 53, "2020": 55, "2021": 62, "2022": 67, "2023": 70, "2024": 67}, "SriLanka": {"2017": 12, "2018": 7, "2019": 6, "2020": 6, "2021": 6, "2022": 8, "2023": 10, "2024": 9}, "Sweden": {"2017": 13, "2018": 17, "2019": 19, "2020": 14, "2021": 23, "2022": 14, "2023": 20, "2024": 14}, "Switzerland": {"2017": 19, "2018": 25, "2019": 29, "2020": 31, "2021": 37, "2022": 39, "2023": 37, "2024": 33}, "Syria": {"2017": 6, "2018": 8, "2019": 8, "2020": 11, "2021": 13, "2022": 18, "2023": 20, "2024": 16}, "Taiwan": {"2017": 82, "2018": 79, "2019": 83, "2020": 71, "2021": 67, "2022": 88, "2023": 86, "2024": 70}, "Tanzania": {"2017": 13, "2018": 12, "2019": 10, "2020": 9, "2021": 8, "2022": 13, "2023": 18, "2024": 13}, "Thailand": {"2017": 46, "2018": 47, "2019": 38, "2020": 33, "2021": 46, "2022": 52, "2023": 54, "2024": 36}, "Turkey": {"2017": 71, "2018": 79, "2019": 78, "2020": 66, "2021": 86, "2022": 78, "2023": 81, "2024": 86}, "Uganda": {"2017": 7, "2018": 5, "2019": 5, "2020": 7, "2021": 6, "2022": 2, "2023": 5, "2024": 8}, "Ukraine": {"2017": 10, "2018": 7, "2019": 7, "2020": 9, "2021": 12, "2022": 17, "2023": 25, "2024": 35}, "UnitedArabEmirates": {"2017": 8, "2018": 6, "2019": 8, "2020": 10, "2021": 14, "2022": 14, "2023": 11, "2024": 22}, "UnitedKingdom": {"2017": 244, "2018": 218, "2019": 220, "2020": 195, "2021": 264, "2022": 260, "2023": 263, "2024": 264}, "Uruguay": {"2017": 5, "2018": 4, "2019": 3, "2020": 3, "2021": 2, "2022": 5, "2023": 5, "2024": 7}, "Venezuela": {"2017": 13, "2018": 15, "2019": 18, "2020": 14, "2021": 13, "2022": 17, "2023": 12, "2024": 7}, "Vietnam": {"2017": 23, "2018": 22, "2019": 22, "2020": 28, "2021": 32, "2022": 37, "2023": 41, "2024": 56}, "Zimbabwe": {"2017": 19, "2018": 17, "2019": 20, "2020": 17, "2021": 16, "2022": 20, "2023": 21, "2024": 17}, "Belarus": {"2018": 2, "2019": 4, "2020": 3, "2021": 5, "2022": 5, "2023": 4, "2024": 4}, "Ghana": {"2017": 11, "2018": 20, "2019": 20, "2020": 19, "2021": 29, "2022": 35, "2023": 39, "2024": 41}, "Ethiopia": {"2017": 12, "2018": 12, "2019": 15, "2020": 15, "2021": 22, "2022": 20, "2023": 19, "2024": 27}};
+
+// Map country names in data to ISO names used in topojson
+const NAME_MAP = {
+  "UnitedKingdom": "United Kingdom",
+  "Korea,South": "South Korea",
+  "UnitedArabEmirates": "United Arab Emirates",
+  "SaudiArabia": "Saudi Arabia",
+  "SouthAfrica": "South Africa",
+  "NewZealand": "New Zealand",
+  "CostaRica": "Costa Rica",
+  "DominicanRepublic": "Dominican Republic",
+  "ElSalvador": "El Salvador",
+  "HongKong": "Hong Kong S.A.R.",
+  "BosniaandHerzegovina": "Bosnia and Herzegovina",
+  "NorthMacedonia": "North Macedonia",
+  "SriLanka": "Sri Lanka",
+  "SouthSudan": "South Sudan",
+  "AntiguaandBarbuda": "Antigua and Barbuda",
+  "TrinidadandTobago": "Trinidad and Tobago",
+  "PapuaNewGuinea": "Papua New Guinea",
+  "CaboVerde": "Cape Verde",
+  "Bahamas,The": "The Bahamas",
+  "Gambia,The": "Gambia",
+  "Burma": "Myanmar",
+  "Czechia": "Czech Republic",
+  "Eswatini": "eSwatini",
+  "Congo(Kinshasa)": "Democratic Republic of the Congo",
+  "CaymanIslands": "Cayman Islands"
+};
+
+function getVal(country, year) {
+  const k = String(year);
+  return (DATA[country] && DATA[country][k]) ? DATA[country][k] : 0;
+}
+
+function resolvedName(c) { return NAME_MAP[c] || c; }
+
+const colorScale = d => {
+  if (d === 0) return '#181614';
+  const t = Math.pow(Math.min(1, Math.log(d + 1) / Math.log(1400)), 0.4);
+  // At low t: dark muted red. At high t: vivid bright crimson-pink
+  const r = Math.round(80  + t * 175);
+  const g = Math.round(5   + t * 10);
+  const b = Math.round(10  + t * 30);
+  const opacity = 0.08 + t * 0.92;
+  return `rgba(${r},${g},${b},${opacity.toFixed(3)})`;
+};
+
+function fillFor(country, year) {
+  const v = getVal(country, year);
+  return colorScale(v);
+}
+
+let currentYear = 2017;
+let playing = false;
+let playInterval = null;
+
+const tt = document.getElementById('tooltip');
+function showTT(evt, html) {
+  tt.innerHTML = html;
+  tt.style.opacity = 1;
+  moveTT(evt);
+}
+function moveTT(evt) {
+  let x = evt.clientX + 16, y = evt.clientY - 20;
+  if (x + 220 > window.innerWidth) x = evt.clientX - 230;
+  tt.style.left = x + 'px';
+  tt.style.top = y + 'px';
+}
+function hideTT() { tt.style.opacity = 0; }
+
+function updateStats(year) {
+  const total = Object.keys(DATA).reduce((s, c) => s + getVal(c, year), 0);
+  const base = Object.keys(DATA).reduce((s, c) => s + getVal(c, 2017), 0);
+  const countries = Object.keys(DATA).filter(c => getVal(c, year) > 0).length;
+  const pct = Math.round((total - base) / base * 100);
+
+  document.getElementById('total-students').textContent = total.toLocaleString();
+  document.getElementById('total-countries').textContent = countries;
+  document.getElementById('pct-change').textContent = (pct >= 0 ? '+' : '') + pct + '%';
+}
+
+function updateRanklist(year) {
+  const ranked = Object.keys(DATA)
+    .map(c => ({ name: c, val: getVal(c, year) }))
+    .filter(d => d.val > 0)
+    .sort((a, b) => b.val - a.val)
+    .slice(0, 10);
+
+  const maxVal = ranked[0]?.val || 1;
+  const prevYear = YEARS[Math.max(0, YEARS.indexOf(year) - 1)];
+
+  const list = document.getElementById('rank-list');
+  list.innerHTML = '';
+  ranked.forEach((d, i) => {
+    const prev = getVal(d.name, prevYear);
+    const change = d.val - prev;
+    let badge = '';
+    if (year !== 2017) {
+      if (change > 0) badge = `<span class="change-badge change-up">+${change}</span>`;
+      else if (change < 0) badge = `<span class="change-badge change-down">${change}</span>`;
+      else badge = `<span class="change-badge change-same">—</span>`;
+    }
+    const displayName = resolvedName(d.name);
+    const shortName = displayName.length > 14 ? displayName.slice(0,13)+'…' : displayName;
+    list.innerHTML += `
+      <div class="rank-item">
+        <span class="rank-num">${i+1}</span>
+        <span class="rank-name">${shortName}</span>
+        <div class="rank-bar-wrap"><div class="rank-bar" style="width:${(d.val/maxVal*100).toFixed(1)}%"></div></div>
+        <span class="rank-val">${d.val.toLocaleString()}</span>
+        ${badge}
+      </div>`;
+  });
+}
+
+function updateMap(year) {
+  d3.selectAll('.country-path').each(function(d) {
+    const name = d.properties.name;
+    // match data key
+    const dataKey = Object.keys(DATA).find(k => resolvedName(k) === name || k === name);
+    const val = dataKey ? getVal(dataKey, year) : 0;
+    d3.select(this)
+      .transition().duration(300)
+      .attr('fill', val > 0 ? colorScale(val) : '#181614');
+  });
+  document.getElementById('year-label').textContent = year;
+  updateStats(year);
+  updateRanklist(year);
+}
+
+// Slider
+const slider = document.getElementById('year-slider');
+slider.addEventListener('input', function() {
+  const idx = +this.value;
+  currentYear = YEARS[idx];
+  const pct = (idx / (YEARS.length - 1)) * 100;
+  this.style.setProperty('--pct', pct + '%');
+  updateMap(currentYear);
+});
+
+// Play
+const playBtn = document.getElementById('play-btn');
+playBtn.addEventListener('click', () => {
+  if (playing) {
+    clearInterval(playInterval);
+    playing = false;
+    playBtn.textContent = '▶';
+  } else {
+    playing = true;
+    playBtn.textContent = '⏸';
+    let idx = YEARS.indexOf(currentYear);
+    if (idx >= YEARS.length - 1) idx = -1;
+    playInterval = setInterval(() => {
+      idx++;
+      if (idx >= YEARS.length) {
+        clearInterval(playInterval);
+        playing = false;
+        playBtn.textContent = '▶';
+        return;
+      }
+      slider.value = idx;
+      slider.style.setProperty('--pct', (idx / (YEARS.length - 1) * 100) + '%');
+      currentYear = YEARS[idx];
+      updateMap(currentYear);
+    }, 900);
+  }
+});
+
+// Load world map
+const W110_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+
+async function init() {
+  const world = await d3.json(W110_URL);
+  const countries = topojson.feature(world, world.objects.countries);
+
+  // Name lookup by numeric ID
+  const NAME_BY_ID = {};
+  // We'll use a secondary name source
+  const nameResp = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json').catch(() => null);
+  
+  // Build SVG
+  const svg = d3.select('#map-svg');
+  const container = document.querySelector('.map-container');
+  const W = container.clientWidth, H = container.clientHeight;
+
+  const projection = d3.geoNaturalEarth1()
+    .scale(W / 6.2)
+    .translate([W / 2, H / 1.95]);
+
+  const path = d3.geoPath().projection(projection);
+
+  // We need country names. Use a simple fetch for the name map
+  let nameById = {};
+  try {
+    const resp = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+    // names are not in this file; use a known mapping approach
+  } catch(e) {}
+
+  // Use a name lookup from restcountries or encode manually
+  // Instead, use the 50m version which has names
+  let geoFeatures;
+  try {
+    const world50 = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
+    // Still no names in topojson world-atlas. Use ne_110m approach via a CDN that includes names
+    throw new Error('no names');
+  } catch(e) {
+    // Use Natural Earth via a different CDN with names
+    try {
+      const geoResp = await fetch('https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.geojson');
+      const geoData = await geoResp.json();
+      geoFeatures = geoData.features;
+    } catch(e2) {
+      // Fallback: use the topojson countries with numeric IDs
+      geoFeatures = countries.features;
+    }
+  }
+
+  const paths = svg.selectAll('.country-path')
+    .data(geoFeatures)
+    .enter()
+    .append('path')
+    .attr('class', 'country-path')
+    .attr('d', path)
+    .attr('fill', d => {
+      const name = d.properties.name || d.properties.NAME || '';
+      const dataKey = Object.keys(DATA).find(k => resolvedName(k) === name || k === name);
+      return dataKey ? colorScale(getVal(dataKey, 2017)) : '#181614';
+    })
+    .on('mousemove', function(evt, d) {
+      const name = d.properties.name || d.properties.NAME || 'Unknown';
+      const dataKey = Object.keys(DATA).find(k => resolvedName(k) === name || k === name);
+      const val = dataKey ? getVal(dataKey, currentYear) : 0;
+
+      let sparkHTML = '';
+      if (dataKey) {
+        const vals = YEARS.map(y => getVal(dataKey, y));
+        const mx = Math.max(...vals, 1);
+        const W2 = 130, H2 = 28;
+        const pts = vals.map((v, i) => `${i/(vals.length-1)*W2},${H2 - (v/mx)*H2}`).join(' ');
+        sparkHTML = `<svg class="tt-spark" width="${W2}" height="${H2}" style="display:block;margin-top:8px">
+          <polyline points="${pts}" fill="none" stroke="#D8D4F2" stroke-width="1.5"/>
+          ${vals.map((v,i) => `<circle cx="${i/(vals.length-1)*W2}" cy="${H2-(v/mx)*H2}" r="2.5" fill="#D8D4F2"/>`).join('')}
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:#7a6f60;margin-top:2px"><span>2017</span><span>2024</span></div>`;
+      }
+
+      const base = dataKey ? getVal(dataKey, 2017) : 0;
+      const chg = val - base;
+      const chgHtml = base > 0 ? `<div class="tt-row"><span>vs 2017</span><span style="color:${chg>=0?'#7bc47a':'#e08090'}">${chg>=0?'+':''}${chg}</span></div>` : '';
+
+      showTT(evt, `
+        <div class="tt-name">${name}</div>
+        <div class="tt-row"><span>${currentYear}</span><span>${val > 0 ? val.toLocaleString() + ' students' : 'No data'}</span></div>
+        ${chgHtml}
+        ${sparkHTML}
+      `);
+    })
+    .on('mouseleave', hideTT);
+
+  updateStats(2017);
+  updateRanklist(2017);
+}
+
+init();
+</script>
+</body>
+</html>
